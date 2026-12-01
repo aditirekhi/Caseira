@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from database.models import CategoryDetails
+from schemas.base import FilterFields
 from schemas.category import CategoryClassCreate, CategoryClassRead, CategoryClassUpdate
 from services.base import BaseService
 
@@ -13,9 +14,6 @@ class CategoryService(BaseService[CategoryDetails]):
         super().__init__(CategoryDetails, session)
 
     async def fetch_all_categories(self) -> list[CategoryClassRead]:
-        print(
-            "-------------------------------- Entering CategoryService.fetch_all_categories"
-        )
         statement = select(self.model).order_by(self.model.category_name)
 
         categories = await self.session.execute(statement)
@@ -38,10 +36,7 @@ class CategoryService(BaseService[CategoryDetails]):
             ]
 
     async def fetch_category_by_id(self, category_id: UUID):
-        print(
-            "-------------------------------- Entering CategoryService.fetch_category_by_id"
-        )
-        category = await self._get(category_id)
+        category = self._get(category_id)
 
         if category is None:
             return None
@@ -49,13 +44,14 @@ class CategoryService(BaseService[CategoryDetails]):
             return category
 
     async def create_category(self, payload: CategoryClassCreate, username: str):
-        print(
-            "-------------------------------- Entering CategoryService.create_category"
-        )
 
-        category_name_exists = await self.check_category_name_exists(
-            payload.category_name
-        )
+        filters = [
+            FilterFields(
+                field_name=self.model.category_name, value=payload.category_name
+            )
+        ]
+
+        category_name_exists = self._exists(filters)
 
         if category_name_exists:
             return None
@@ -67,17 +63,13 @@ class CategoryService(BaseService[CategoryDetails]):
                 created_by=username,
             )
 
-            category_created = await self._create(category)
+            category_created = self._create(category)
             return category_created
 
     async def update_category(
         self, category_id: UUID, payload: CategoryClassUpdate, userName: str
     ):
-        print(
-            "-------------------------------- Entering CategoryService.update_category"
-        )
-
-        category = await self._get(category_id)
+        category = self._get(category_id)
 
         if category is None:
             return None
@@ -88,50 +80,27 @@ class CategoryService(BaseService[CategoryDetails]):
             )
             category.image_url = payload.image_url or category.image_url
             category.created_by = userName
-
-            category_updated = await self._update(category)
+            category_updated = self._update(category)
             return category_updated
 
     async def delete_category(self, category_id: UUID):
-        print(
-            "-------------------------------- Entering CategoryService.delete_category"
-        )
 
-        category = await self._get(category_id)
+        category = self._get(category_id)
 
         if category is None:
             return None
         else:
-            category_deleted = await self._delete(category)
+            category_deleted = self._delete(category)
             return category_deleted
 
-    async def check_category_name_exists(self, category_name: str):
-        print(
-            "-------------------------------- Entering CategoryService.check_category_name_exists"
-        )
-
-        model = cast(Any, self.model)
-        statement = select(model).where(model.category_name == category_name)
-
-        category = await self.session.execute(statement)
-        category = category.scalar_one_or_none()
-
-        return category
-
     async def get_category_id_by_name(self, category_name: str):
-        print(
-            "-------------------------------- Entering CategoryService.get_category_id_by_name"
-        )
+        filters = [
+            FilterFields(field_name=self.model.category_name, value=category_name)
+        ]
 
-        model = cast(Any, self.model)
+        category = self._exists(filters)
 
-        statement = select(model.category_id).where(
-            model.category_name == category_name
-        )
-
-        category_id = await self.session.execute(statement)
-
-        if category_id is None:
+        if category is None:
             return None
         else:
-            return category_id.scalar_one_or_none()
+            return category.category_id

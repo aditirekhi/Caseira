@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from database.models import RecipeItemDetails
+from schemas.base import FilterFields
 from schemas.recipe_items import (
     RecipeItemsCreate,
     RecipeItemsRead,
@@ -17,16 +18,10 @@ class RecipeItemsService(BaseService[RecipeItemDetails]):
         super().__init__(RecipeItemDetails, session)
 
     async def fetch_all_recipe_items(self, recipe_id: UUID) -> list[RecipeItemsRead]:
-        print(
-            "-------------------------------- Entering RecipeItemsService.fetch_all_recipe_items"
-        )
+        filters = [FilterFields(field_name=self.model.recipe_id, value=recipe_id)]
 
-        model = cast(Any, self.model)
-        statement = select(model).where(model.recipe_id == recipe_id)
+        rows = self._exists(filters)
 
-        recipe_items = await self.session.execute(statement)
-
-        rows = recipe_items.scalars().all()
         if not rows:
             return []
         return [
@@ -39,9 +34,6 @@ class RecipeItemsService(BaseService[RecipeItemDetails]):
         ]
 
     async def create_recipe_item(self, payload: RecipeItemsCreate, username: str):
-        print(
-            "-------------------------------- Entering RecipeItemsService.create_recipe_item"
-        )
 
         recipe_item = self.model(
             item_name=payload.item_name,
@@ -50,14 +42,11 @@ class RecipeItemsService(BaseService[RecipeItemDetails]):
             created_by=username,
         )
 
-        return await self._create(recipe_item)
+        return self._create(recipe_item)
 
     async def update_recipe_item(
         self, recipe_item_id: UUID, payload: RecipeItemsUpdate, username: str
     ):
-        print(
-            "-------------------------------- Entering RecipeItemsService.update_recipe_item"
-        )
 
         recipe_item = await self._get(recipe_item_id)
 
@@ -67,13 +56,9 @@ class RecipeItemsService(BaseService[RecipeItemDetails]):
             recipe_item.item_name = payload.item_name or recipe_item.item_name
             recipe_item.recipe_id = payload.recipe_id or recipe_item.recipe_id
 
-            return await self._update(recipe_item)
+            return self._update(recipe_item)
 
     async def delete_recipe_item(self, recipe_item_id: UUID):
-        print(
-            "-------------------------------- Entering RecipeItemsService.delete_recipe_item"
-        )
-
         recipe_item = await self._get(recipe_item_id)
 
         if recipe_item is None:

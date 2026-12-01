@@ -1,43 +1,49 @@
-<main class="cart-page">
-  <section class="cart-panel">
-    <div class="cart-header">
-      <div class="cart-heading-group">
-        <span class="cart-icon">
-          <i class="fa-solid fa-shopping-cart"></i
-        ></span>
-        <div class="cart-heading-copy">
-          <span class="cart-title">Your Basket</span>
-          <span class="cart-subtitle"
-            ><b>Review your cart before checkout.</b></span
-          >
-        </div>
-      </div>
-      <div class="cart-actions">
-        <shared-button
-          buttonClass="no-bg-secondary-color-muted-secondary-border medium"
-          [addIcon]="true"
-          [leftIcon]="true"
-          iconClass="fa-brands fa-pagelines"
-        >
-          {{ totalItems }} Item(s)
-        </shared-button>
-        <shared-button
-          buttonClass="no-bg-secondary-color-muted-secondary-border medium"
-          [addIcon]="true"
-          [leftIcon]="true"
-          iconClass="fa-solid fa-trash"
-          >Clear Cart</shared-button
+<main class="flex w-full flex-col gap-2 p-3 md:p-10 lg:px-25 lg:py-15">
+  <div
+    class="flex flex-col lg:flex-row gap-5 items-start lg:items-center justify-between p-5 rounded-lg shadow-xl border border-[var(--muted-secondary-color)] shodow-[var(--muted-secondary-color)]"
+  >
+    <div class="flex text-[var(--secondary-color)] items-center gap-2">
+      <span
+        class="rounded-full bg-[var(--muted-secondary-color)] w-20 h-20 flex items-center justify-center"
+      >
+        <i class="fa-solid fa-shopping-cart text-4xl"></i
+      ></span>
+      <div class="flex flex-col">
+        <span class="cart-title">Your Basket</span>
+        <span class="cart-subtitle"
+          ><b>Review your cart before checkout.</b></span
         >
       </div>
     </div>
-    <div class="cart-items">
-      @for (cartItem of cartDetails?.ingredients_in_cart; track $index) {
-        <div class="cart-item">
+    <div class="flex gap-1">
+      <shared-button
+        buttonClass="no-bg-secondary-color-muted-secondary-border medium"
+        [addIcon]="true"
+        [leftIcon]="true"
+        iconClass="fa-brands fa-pagelines"
+      >
+        {{ totalItems }} Item(s)
+      </shared-button>
+      <shared-button
+        buttonClass="no-bg-secondary-color-muted-secondary-border medium"
+        [addIcon]="true"
+        [leftIcon]="true"
+        iconClass="fa-solid fa-trash"
+        >Clear Cart</shared-button
+      >
+    </div>
+  </div>
+  <div class="flex flex-col gap-2 mt-10">
+    @for (cartItem of cartDetails?.ingredients_in_cart; track $index) {
+      <div
+        class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2 shadow-xl border border-[var(--muted-secondary-color)] rounded-lg p-5 text-[var(--secondary-color)] w-full"
+      >
+        <div class="flex items-center gap-2">
           <img
             src="assets/{{ cartItem.ingredient_details.image_url }}"
-            class="cart-item-image"
+            class="w-40 h-40 lg:w-60 lg:h-60 rounded-lg object-cover"
           />
-          <div class="cart-item-details">
+          <div class="flex flex-col">
             <span class="cart-item-title">
               <b>{{ cartItem.ingredient_details.ingredient_name }}</b>
             </span>
@@ -54,24 +60,31 @@
               >
             </span>
           </div>
-          <div class="cart-item-controls">
-            <span class="item-price">&#x20B9; {{ cartItem.price }}</span>
-            <shared-button
-              buttonClass="dark medium"
-              [addedToCartButton]="true"
-              [itemId]="cartItem.ingredient_id"
-              (recipeDeleted)="fetchCartDetails()"
-            ></shared-button>
-          </div>
         </div>
-      }
-      @for (cartItem of cartDetails?.recipe_in_cart; track $index) {
-        <div class="cart-item">
+        <div
+          class="flex w-full lg:w-100 justify-between lg:justify-end lg:self-center items-center gap-2"
+        >
+          <span class="item-price">&#x20B9; {{ cartItem.price }}</span>
+          <shared-button
+            buttonClass="dark medium"
+            [addedToCartButton]="true"
+            [itemId]="cartItem.ingredient_id"
+            (recipeDeleted)="fetchCartDetails()"
+          ></shared-button>
+        </div>
+      </div>
+    }
+    @for (cartItem of cartDetails?.recipe_in_cart; track $index) {
+      <div
+        class="flex flex-col lg:flex-row justify-between gap-2 shadow-xl border border-[var(--muted-secondary-color)] rounded-lg p-5 text-[var(--secondary-color)] w-full"
+      >
+        <div class="flex justify-start lg:justify-between items-center gap-2">
           <img
             src="assets/{{ cartItem.recipe_details.image_url }}"
-            class="cart-item-image"
+            class="w-40 h-40 lg:w-60 lg:h-60 rounded-lg object-cover"
           />
-          <div class="cart-item-details">
+
+          <div class="flex flex-col">
             <span class="cart-item-title">
               <b>{{ cartItem.recipe_details.recipe_name }}</b>
             </span>
@@ -82,25 +95,36 @@
               >
             </span>
           </div>
-          <div class="cart-item-controls">
-            <span class="item-price">&#x20B9; {{ cartItem.price }}</span>
-            <shared-button
-              buttonClass="dark medium"
-              [addedToCartButton]="true"
-              [itemId]="cartItem.recipe_id"
-              (recipeDeleted)="fetchCartDetails()"
-            ></shared-button>
-          </div>
         </div>
-      }
+        <div
+          class="flex w-full lg:w-100 justify-between lg:justify-end lg:self-center items-center gap-2"
+        >
+          <span class="item-price">&#x20B9; {{ cartItem.price }}</span>
+          <shared-button
+            buttonClass="dark medium"
+            [addedToCartButton]="true"
+            [itemId]="cartItem.recipe_id"
+            (recipeDeleted)="fetchCartDetails()"
+          ></shared-button>
+        </div>
+      </div>
+    }
+  </div>
+  <div
+    class="flex flex-col gap-3 md:flex-row justify-between md:items-center w-full shadow-lg shadow-[var(--muted-secondary-color)] border border-[var(--muted-secondary-color)] px-5 py-2 text-[var(--secondary-color)] rounded-lg mt-5"
+  >
+    <div class="flex justify-between items-center">
+      <span class="flex items-center feature-title"
+        ><i class="fa-solid fa-receipt text-xl"></i><b>Total Price:</b>
+      </span>
+      <label class="feature-title block md:hidden"
+        >&#x20B9; {{ totalPrice }}</label
+      >
     </div>
-  </section>
-  <div class="cart-total">
-    <span class="cart-total-label"
-      ><i class="fa-solid fa-receipt"></i><b>Total Price:</b></span
-    >
-    <span class="cart-total-actions">
-      <label>&#x20B9; {{ totalPrice }}</label>
+    <span class="flex gap-2 justify-end items-center">
+      <label class="feature-title hidden md:block"
+        >&#x20B9; {{ totalPrice }}</label
+      >
       <shared-button
         buttonClass="secondary-background-primary-color-no-border medium"
         [addIcon]="true"

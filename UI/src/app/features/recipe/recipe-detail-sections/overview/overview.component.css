@@ -1,6 +1,5 @@
 .overview-section {
   color: var(--secondary-color);
-  padding: clamp(1rem, 3vw, 2rem);
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: clamp(1rem, 2vw, 2rem);
@@ -19,13 +18,17 @@
 
 .ingredients,
 .recipe-directions {
-  padding: clamp(1rem, 4vw, 3rem) clamp(1rem, 3vw, 5rem);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
 }
 
 .nutrition-section,
 .more-recipes-section,
 .review-section {
-  padding: clamp(1.5rem, 3vw, 3rem) clamp(1rem, 3vw, 2rem);
+  padding: 1.5rem;
 }
 
 .both-rows {
@@ -103,14 +106,14 @@
   gap: 1rem;
   justify-content: center;
   align-items: center;
-  margin: 0.5rem 0;
+  /* margin: 0.5rem 0; */
 }
 
 .recipe-item-details {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  margin: 3rem 0;
+  /* margin: 3rem 0; */
 }
 
 .item-container {

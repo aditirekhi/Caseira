@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict
 
@@ -26,3 +26,8 @@ class JWTTokenInfo(BaseModel):
     exp: datetime
     jti: str
     count: int
+
+
+class FilterFields(BaseModel):
+    field_name: str
+    value: Any

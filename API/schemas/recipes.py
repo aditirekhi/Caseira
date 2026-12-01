@@ -13,6 +13,8 @@ class IngredientCreateDetails(BaseModel):
     ingredient_name: str
     ingredient_min_quantity: int
     ingredient_quantity_metric: str
+    ingredient_category: str
+    seasonal_month: list[str]
     price_per_unit: float
     image_url: str
     quantity: str

@@ -1,0 +1,105 @@
+<main>
+  <section
+    class="bg-[url('/assets/IngredientsPage/background.png')] bg-cover bg-center flex flex-col p-10 gap-5"
+  >
+    <shared-button
+      buttonClass="text-[var(--secondary-color)] small captions-labels"
+      [addIcon]="true"
+      [leftIcon]="true"
+      iconClass="fa-solid fa-arrow-left"
+      [routerLink]="'/ingredients'"
+      >Back to Ingredients</shared-button
+    >
+    <label class="section-heading text-[var(--secondary-color)]"
+      >Seasonal Ingredients</label
+    >
+    <label class="body-paragraph text-[var(--secondary-color)]"
+      >Farm-fresh ingredients for every recipe.</label
+    >
+    <span class="flex captions-labels gap-2">
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Fresh & High Quality"
+      ></shared-tags>
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Measured for Recipes"
+      ></shared-tags>
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Fast Delivery"
+      ></shared-tags>
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Secrure & Packaging"
+      ></shared-tags>
+    </span>
+  </section>
+
+  <section class="grid grid-cols-[1fr_4fr] gap-2 my-5 mx-10">
+    <div
+      class="flex flex-col gap-2 border border-[var(--muted-secondary-color)] rounded-lg shadow-xl/20 p-5"
+    >
+      <span class="flex gap-2 items-center">
+        <i class="fa-solid fa-sliders"></i>
+        <label class="text-[var(--secondary-color)] feature-title"
+          >Filters</label
+        >
+      </span>
+      <hr />
+      <span class="flex flex-col gap-2">
+        <label
+          class="text-[var(--secondary-color)] body-paragraph font-extrabold"
+        >
+          Season</label
+        >
+        @for (season of seasonsDetails; track season.season_id) {
+          <span class="flex gap-2 items-center">
+            <input
+              type="checkbox"
+              (change)="applySeasonFilter(season.season_id)"
+            />
+            <label class="secondary-text text-[var(--secondary-color)]">{{
+              season.season_name
+            }}</label>
+          </span>
+        }
+      </span>
+      <hr />
+      <span class="flex flex-col gap-2">
+        <label class="text-[var(--secondary-color)]">Availability</label>
+        <span class="flex items-center gap-2">
+          <input
+            type="checkbox"
+            [(ngModel)]="seasonFilter.availability"
+            (click)="fetchSeasonalIngredients()"
+          />
+          <label class="secondary-text text-[var(--secondary-color)]"
+            >In Stock</label
+          >
+        </span>
+      </span>
+      <hr />
+      <shared-button
+        buttonClass="border text-[var(--primary-color)] bg-[var(--secondary-color)] medium captions-labels shadow-xl/10"
+        [addIcon]="true"
+        [leftIcon]="true"
+        iconClass="fa-solid fa-filter-circle-xmark"
+        buttonWidth="100%"
+        [hidden]="!checkFiltersApplied()"
+        >Clear Filters</shared-button
+      >
+    </div>
+
+    <div
+      class="grid grid-cols-4 gap-4 border border-[var(--muted-secondary-color)] rounded-lg shadow-xl/20 p-5"
+    >
+      @for (ingredient of seasonalIngredients; track ingredient.ingredient_id) {
+        <shared-ingredient-card
+          [ingredientDetails]="ingredient"
+        ></shared-ingredient-card>
+      }
+    </div>
+  </section>
+</main>
+<app-footer></app-footer>

@@ -3,7 +3,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2rem 11rem;
+  padding: 2rem 8rem;
 }
 
 .recipe-details-container {
@@ -173,7 +173,7 @@
 }
 
 .detail-view {
-  margin: 1rem;
+  margin: 1rem 0.5rem;
   width: 100%;
 }
 

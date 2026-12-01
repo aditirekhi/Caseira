@@ -1,25 +1,35 @@
-import { inject, Service } from '@angular/core';
-import { BehaviorSubject, filter, finalize, switchMap, take } from 'rxjs';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { IsBookmarkedRecipe, IsFavoriteRecipe, RecipeAllRequestQueryParams, RecipeAllResponse, RecipeDetailsInterface, ToogleRecipeFavoriteBookmarkStatus } from '../../shared/interfaces/recipes.interface';
-import { Constants } from '../../shared/components/constants/constants';
-import { RouteConstants } from '../../shared/components/constants/route-constants';
-import { ApiResponse } from '../../shared/interfaces/generic.interface';
-import { RecipeCardInterface } from '../../shared/interfaces/recipes.interface';
-import { catchError, map, Observable, of } from 'rxjs';
-import { withTokenExpirationCheck } from '../interceptors/auth-request-context';
-import { AuthenticationService } from './authentication.service';
+import { Service, inject } from '@angular/core';
+import { BehaviorSubject, filter, Observable, of, switchMap, take } from 'rxjs';
 import { Router } from '@angular/router';
+import {
+    IsBookmarkedRecipe,
+    IsFavoriteRecipe,
+    RecipeAllRequestQueryParams,
+    RecipeAllResponse,
+    RecipeDetailsInterface,
+    RecipeCardInterface,
+    ToogleRecipeFavoriteBookmarkStatus
+} from '../../shared/interfaces/recipes.interface';
+import { Constants } from '../../shared/components/constants/constants';
+import { AuthenticationService } from './authentication.service';
+import { MOCK_RECIPE_CARDS, MOCK_RECIPE_DETAILS, MOCK_USER_ID } from '../../mock-data/mock-data';
 
 @Service()
 export class RecipesService {
-    private http: HttpClient = inject(HttpClient);
     private router: Router = inject(Router);
     private constants: Constants = inject(Constants);
-    private routeConstants: RouteConstants = inject(RouteConstants);
     private authService: AuthenticationService = inject(AuthenticationService);
-
-    private recipeDetailsSubject: BehaviorSubject<RecipeDetailsInterface | null> = new BehaviorSubject<RecipeDetailsInterface | null>(null);
+    private recipeDetailsSubject = new BehaviorSubject<RecipeDetailsInterface | null>(null);
+    private favoriteRecipeIds = new Set(
+        Object.values(MOCK_RECIPE_DETAILS)
+            .filter((recipe) => recipe.is_favorited)
+            .map((recipe) => recipe.recipe_id)
+    );
+    private bookmarkedRecipeIds = new Set(
+        Object.values(MOCK_RECIPE_DETAILS)
+            .filter((recipe) => recipe.is_bookmarked)
+            .map((recipe) => recipe.recipe_id)
+    );
 
     recipeDetails$(): BehaviorSubject<RecipeDetailsInterface | null> {
         return this.recipeDetailsSubject;
@@ -29,237 +39,156 @@ export class RecipesService {
         this.recipeDetailsSubject.next(details);
     }
 
-
     fetchAllRecipes(queryParams: RecipeAllRequestQueryParams): Observable<RecipeAllResponse | string> {
-        let httpParams = new HttpParams();
+        let recipes = [...MOCK_RECIPE_CARDS];
 
-        if (queryParams.order_by_field) {
-            httpParams = httpParams.set('order_by_field', queryParams.order_by_field);
+        if (queryParams.vegetarian && !queryParams.non_vegetarian) {
+            recipes = recipes.filter((recipe) => recipe.vegetarian);
+        } else if (queryParams.non_vegetarian && !queryParams.vegetarian) {
+            recipes = recipes.filter((recipe) => !recipe.vegetarian);
         }
-        if (queryParams.order_by_direction) {
-            httpParams = httpParams.set('order_by_direction', queryParams.order_by_direction);
+        if (queryParams.category_id?.length) {
+            recipes = recipes.filter((recipe) => queryParams.category_id!.includes(recipe.category_id));
         }
-        if (queryParams.page_size) {
-            httpParams = httpParams.set('page_size', queryParams.page_size.toString());
+        if (queryParams.region_id?.length) {
+            recipes = recipes.filter((recipe) => queryParams.region_id!.includes(recipe.region_id));
         }
-        if (queryParams.page_number) {
-            httpParams = httpParams.set('page_number', queryParams.page_number.toString());
-        }
+        recipes = this.sortRecipes(recipes, queryParams.order_by_field, queryParams.order_by_direction);
 
-        if (queryParams.vegetarian === true || queryParams.vegetarian === false) {
-            httpParams = httpParams.set('vegetarian', queryParams.vegetarian.toString());
-        }
-        if (queryParams.non_vegetarian === true || queryParams.non_vegetarian === false) {
-            httpParams = httpParams.set('non_vegetarian', queryParams.non_vegetarian.toString());
-        }
-        if (queryParams.category_id && queryParams.category_id.length > 0) {
-            httpParams = httpParams.set('category_id', queryParams.category_id.join(','));
-        }
-        if (queryParams.region_id && queryParams.region_id.length > 0) {
-            httpParams = httpParams.set('region_id', queryParams.region_id.join(','));
-        }
-
-        return this.http.get<ApiResponse<RecipeAllResponse>>(this.routeConstants.completeFetchAllRecipesCardURL,
-            { params: httpParams, context: withTokenExpirationCheck(false) })
-            .pipe(
-                map((response: ApiResponse<RecipeAllResponse>): RecipeAllResponse | string => {
-                    if (response.success) {
-                        return response.data;
-                    } else {
-                        return this.constants.GENERIC_ERROR_MESSAGE;
-                    }
-                }),
-                catchError((error): Observable<string> => {
-                    const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                    return of(errorMessage);
-                })
-            );
+        const pageSize = Math.max(0, queryParams.page_size);
+        const pageNumber = Math.max(1, queryParams.page_number);
+        const startIndex = (pageNumber - 1) * pageSize;
+        return of({
+            recipes: recipes.slice(startIndex, startIndex + pageSize).map((recipe) => ({ ...recipe })),
+            total_recipe: recipes.length
+        });
     }
 
     fetchTodaysSpecialRecipe(): Observable<RecipeCardInterface | string> {
-        return this.http.get<ApiResponse<RecipeCardInterface>>(this.routeConstants.completeFetchTodaysSpecialRecipeURL,
-            { context: withTokenExpirationCheck(false) })
-            .pipe(
-                map((response: ApiResponse<RecipeCardInterface>): RecipeCardInterface | string => {
-                    if (response.success) {
-                        return response.data;
-                    }
-                    else {
-                        return this.constants.GENERIC_ERROR_MESSAGE;
-                    }
-                }),
-                catchError(error => {
-                    const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                    return of(errorMessage);
-                })
-            )
+        return of({ ...MOCK_RECIPE_CARDS[0] });
     }
 
     fetchRecipeDetails(recipeId: string): Observable<string> {
         this.constants.primaryLoadingPage.set(true);
-        return this.http.get<ApiResponse<RecipeDetailsInterface>>(`${this.routeConstants.completeFetchRecipeDetailsByIdURL}/${recipeId}`,
-            { context: withTokenExpirationCheck(false) }
-        )
-            .pipe(
-                map((response: ApiResponse<RecipeDetailsInterface>): string => {
-                    if (response.success) {
-                        this.setRecipeDetails(response.data);
-                        return '';
-                    }
-                    else {
-                        return this.constants.GENERIC_ERROR_MESSAGE;
-                    }
-                }),
-                catchError(error => {
-                    const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                    return of(errorMessage);
-                }),
-                finalize(() => {
-                    this.constants.primaryLoadingPage.set(false);
-                })
-            )
+        const recipe = MOCK_RECIPE_DETAILS[recipeId];
+        if (!recipe) {
+            this.constants.primaryLoadingPage.set(false);
+            return of(this.constants.GENERIC_ERROR_MESSAGE);
+        }
+
+        this.setRecipeDetails({
+            ...recipe,
+            is_favorited: this.favoriteRecipeIds.has(recipeId),
+            is_bookmarked: this.bookmarkedRecipeIds.has(recipeId),
+            ingredients: recipe.ingredients.map((group) => ({ ...group })),
+            recipe_items: recipe.recipe_items.map((item) => ({ ...item })),
+            recipe_directions: { ...recipe.recipe_directions },
+            nutrition_details: recipe.nutrition_details.map((details) => ({ ...details }))
+        });
+        this.constants.primaryLoadingPage.set(false);
+        return of('');
     }
 
     checkIfRecipeIsAddedToFavorites(recipeId: string): Observable<IsFavoriteRecipe | string> {
-        return this.http.get<ApiResponse<IsFavoriteRecipe>>(`${this.routeConstants.completeIsFavorite}/${recipeId}`, { context: withTokenExpirationCheck(true) })
-            .pipe(
-                map((response: ApiResponse<IsFavoriteRecipe>) => {
-                    if (response.success) {
-                        return response.data;
-                    } else {
-                        return this.constants.GENERIC_ERROR_MESSAGE;
-                    }
-                }),
-                catchError((error): Observable<string> => {
-                    const errorMessage = error.error?.details ?? this.constants.GENERIC_ERROR_MESSAGE
-                    return of(errorMessage);
-                })
-            )
+        return of({ is_favorited: this.favoriteRecipeIds.has(recipeId) });
     }
 
     checkIfRecipeIsBookmarked(recipeId: string): Observable<IsBookmarkedRecipe | string> {
-        return this.http.get<ApiResponse<IsBookmarkedRecipe>>(`${this.routeConstants.completeIsBookmarked}/${recipeId}`, { context: withTokenExpirationCheck(true) })
-            .pipe(
-                map((response: ApiResponse<IsBookmarkedRecipe>): IsBookmarkedRecipe | string => {
-                    if (response.success) {
-                        return response.data
-                    } else {
-                        return this.constants.GENERIC_ERROR_MESSAGE
-                    }
-                }),
-                catchError((error): Observable<string> => {
-                    const errorMessage = error.error?.details ?? this.constants.GENERIC_ERROR_MESSAGE
-                    return of(errorMessage);
-                })
-            )
+        return of({ is_bookmarked: this.bookmarkedRecipeIds.has(recipeId) });
     }
 
     addToFavorites(recipe_id: string): Observable<ToogleRecipeFavoriteBookmarkStatus | string> {
         if (this.authService.checkUserAuthenticated()) {
-            const payload = {
-                recipe_id
-            }
-            return this.http.post<ApiResponse<ToogleRecipeFavoriteBookmarkStatus>>(this.routeConstants.completeAddToFavorites, payload, { context: withTokenExpirationCheck(true) })
-                .pipe(
-                    map((response: ApiResponse<ToogleRecipeFavoriteBookmarkStatus>): ToogleRecipeFavoriteBookmarkStatus | string => {
-                        if (response.success) {
-                            return response.data
-                        } else {
-                            return this.constants.GENERIC_ERROR_MESSAGE;
-                        }
-                    }),
-                    catchError((error): Observable<string> => {
-                        const errorMessage = error.error?.details ?? this.constants.GENERIC_ERROR_MESSAGE
-                        return of(errorMessage);
-                    })
-                );
-        } else {
-            this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
-            return this.authService.isWorkflowComplete$.pipe(
-                filter(Boolean),
-                take(1),
-                switchMap(() => this.addToFavorites(recipe_id))
-            );
+            this.favoriteRecipeIds.add(recipe_id);
+            return of(this.createToggleStatus(recipe_id));
         }
+        this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
+        return this.authService.isWorkflowComplete$.pipe(
+            filter(Boolean),
+            take(1),
+            switchMap(() => this.addToFavorites(recipe_id))
+        );
     }
 
     addToBookmarks(recipe_id: string): Observable<ToogleRecipeFavoriteBookmarkStatus | string> {
         if (this.authService.checkUserAuthenticated()) {
-            const payload = {
-                recipe_id
-            }
-            return this.http.post<ApiResponse<ToogleRecipeFavoriteBookmarkStatus>>(this.routeConstants.completeAddToBookmarked, payload, { context: withTokenExpirationCheck(true) })
-                .pipe(
-                    map((response: ApiResponse<ToogleRecipeFavoriteBookmarkStatus>): ToogleRecipeFavoriteBookmarkStatus | string => {
-                        if (response.success) {
-                            return response.data
-                        } else {
-                            return this.constants.GENERIC_ERROR_MESSAGE
-                        }
-                    }),
-                    catchError((error): Observable<string> => {
-                        const errorMessage: string = error.error?.details ?? this.constants.GENERIC_ERROR_MESSAGE;
-                        return of(errorMessage);
-                    })
-                );
-        } else {
-            return this.authService.isWorkflowComplete$.pipe(
-                filter(Boolean),
-                take(1),
-                switchMap(() => this.addToBookmarks(recipe_id))
-            );
+            this.bookmarkedRecipeIds.add(recipe_id);
+            return of(this.createToggleStatus(recipe_id));
         }
+        return this.authService.isWorkflowComplete$.pipe(
+            filter(Boolean),
+            take(1),
+            switchMap(() => this.addToBookmarks(recipe_id))
+        );
     }
 
     removeFromFavorites(recipe_id: string): Observable<ToogleRecipeFavoriteBookmarkStatus | string> {
         if (this.authService.checkUserAuthenticated()) {
-            return this.http.delete<ApiResponse<ToogleRecipeFavoriteBookmarkStatus>>(`${this.routeConstants.completeDeleteFromFavorites}/${recipe_id}`, { context: withTokenExpirationCheck(true) })
-                .pipe(
-                    map((response: ApiResponse<ToogleRecipeFavoriteBookmarkStatus>): ToogleRecipeFavoriteBookmarkStatus | string => {
-                        if (response.success) {
-                            return response.data
-                        } else {
-                            return this.constants.GENERIC_ERROR_MESSAGE;
-                        }
-                    }),
-                    catchError((error): Observable<string> => {
-                        const errorMessage = error.error?.details ?? this.constants.GENERIC_ERROR_MESSAGE
-                        return of(errorMessage);
-                    })
-                );
-        } else {
-            this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
-            return this.authService.isWorkflowComplete$.pipe(
-                filter(Boolean),
-                take(1),
-                switchMap(() => this.removeFromFavorites(recipe_id))
-            );
+            this.favoriteRecipeIds.delete(recipe_id);
+            return of(this.createToggleStatus(recipe_id));
         }
+        this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
+        return this.authService.isWorkflowComplete$.pipe(
+            filter(Boolean),
+            take(1),
+            switchMap(() => this.removeFromFavorites(recipe_id))
+        );
     }
 
     removeFromBookmarks(recipe_id: string): Observable<ToogleRecipeFavoriteBookmarkStatus | string> {
         if (this.authService.checkUserAuthenticated()) {
-            return this.http.delete<ApiResponse<ToogleRecipeFavoriteBookmarkStatus>>(`${this.routeConstants.completeDeleteFromBookmarked}/${recipe_id}`, { context: withTokenExpirationCheck(true) })
-                .pipe(
-                    map((response: ApiResponse<ToogleRecipeFavoriteBookmarkStatus>): ToogleRecipeFavoriteBookmarkStatus | string => {
-                        if (response.success) {
-                            return response.data
-                        } else {
-                            return this.constants.GENERIC_ERROR_MESSAGE
-                        }
-                    }),
-                    catchError((error): Observable<string> => {
-                        const errorMessage: string = error.error?.details ?? this.constants.GENERIC_ERROR_MESSAGE;
-                        return of(errorMessage);
-                    })
-                );
-        } else {
-            this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
-            return this.authService.isWorkflowComplete$.pipe(
-                filter(Boolean),
-                take(1),
-                switchMap(() => this.removeFromBookmarks(recipe_id))
-            );
+            this.bookmarkedRecipeIds.delete(recipe_id);
+            return of(this.createToggleStatus(recipe_id));
         }
+        this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
+        return this.authService.isWorkflowComplete$.pipe(
+            filter(Boolean),
+            take(1),
+            switchMap(() => this.removeFromBookmarks(recipe_id))
+        );
+    }
+
+    private createToggleStatus(recipeId: string): ToogleRecipeFavoriteBookmarkStatus {
+        const status: ToogleRecipeFavoriteBookmarkStatus = {
+            recipe_id: recipeId,
+            user_id: MOCK_USER_ID,
+            bookmarked: this.bookmarkedRecipeIds.has(recipeId),
+            favorite: this.favoriteRecipeIds.has(recipeId)
+        };
+        const recipeDetails = MOCK_RECIPE_DETAILS[recipeId];
+        if (recipeDetails) {
+            this.setRecipeDetails({
+                ...recipeDetails,
+                is_bookmarked: status.bookmarked,
+                is_favorited: status.favorite
+            });
+        }
+        return status;
+    }
+
+    private sortRecipes(
+        recipes: RecipeCardInterface[],
+        field?: string,
+        direction?: string
+    ): RecipeCardInterface[] {
+        const sortableField = field === 'rating' ? 'ratings' : field;
+        if (
+            sortableField !== 'recipe_name'
+            && sortableField !== 'kit_price'
+            && sortableField !== 'ratings'
+            && sortableField !== 'number_of_total_visits'
+        ) {
+            return recipes;
+        }
+
+        const multiplier = direction === 'desc' ? -1 : 1;
+        return recipes.sort((left, right) => {
+            const leftValue = left[sortableField];
+            const rightValue = right[sortableField];
+            if (typeof leftValue === 'string' && typeof rightValue === 'string') {
+                return leftValue.localeCompare(rightValue) * multiplier;
+            }
+            return (Number(leftValue) - Number(rightValue)) * multiplier;
+        });
     }
 }

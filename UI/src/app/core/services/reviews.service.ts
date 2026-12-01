@@ -1,140 +1,144 @@
-import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { map, catchError, switchMap, take, filter } from 'rxjs/operators';
-import { Observable, of } from 'rxjs';
-import { ApiResponse } from '../../shared/interfaces/generic.interface';
-import { RouteConstants } from '../../shared/components/constants/route-constants';
-import { Constants } from '../../shared/components/constants/constants';
-import { withTokenExpirationCheck } from '../interceptors/auth-request-context';
-import { AuthenticationService } from './authentication.service';
-import { RecipeDetailReviewResponse, RecipeReviewHelpfulRequest, RecipeReviewHelpfulResponse, RecipeReviewRequest, RecipeReviewResponse } from '../../shared/interfaces/recipe-review.interface';
+import { filter, Observable, of, switchMap, take } from 'rxjs';
 import { Router } from '@angular/router';
+import { Constants } from '../../shared/components/constants/constants';
+import {
+    RecipeDetailReviewResponse,
+    RecipeReviewHelpfulRequest,
+    RecipeReviewHelpfulResponse,
+    RecipeReviewRequest,
+    RecipeReviewResponse
+} from '../../shared/interfaces/recipe-review.interface';
+import { AuthenticationService } from './authentication.service';
+import { MOCK_RECIPE_REVIEW_DETAILS, MOCK_USER_ID } from '../../mock-data/mock-data';
 
 @Service()
 export class ReviewsService {
-    http: HttpClient = inject(HttpClient);
     router: Router = inject(Router);
     authService: AuthenticationService = inject(AuthenticationService);
-    routeConstants: RouteConstants = inject(RouteConstants);
     constants: Constants = inject(Constants);
+    private reviewsByRecipe = new Map<string, RecipeReviewResponse[]>(
+        Object.entries(MOCK_RECIPE_REVIEW_DETAILS).map(([recipeId, details]) => [
+            recipeId,
+            details.review_details.map((review) => ({ ...review }))
+        ])
+    );
 
-    fetchReviewsByUserId(userId: string): Observable<[] | string> {
-        return this.http.get<ApiResponse<[]>>(this.routeConstants.completeFetchReviewByRecipeIdUserIdURL + `/null/${userId}`,
-            { context: withTokenExpirationCheck(true) }
-        )
-            .pipe(
-                map((response: ApiResponse<[]>): [] | string => {
-                    if (response.success) {
-                        return response.data;
-                    } else {
-                        return this.constants.GENERIC_ERROR_MESSAGE;
-                    }
-                }),
-                catchError((error): Observable<string> => {
-                    const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                    return of(errorMessage);
-                })
-            );
+    fetchReviewsByUserId(userId: string): Observable<RecipeReviewResponse[] | string> {
+        const reviews = [...this.reviewsByRecipe.values()]
+            .flat()
+            .filter((review) => review.user_id === userId)
+            .map((review) => ({ ...review }));
+        return of(reviews);
     }
 
     fetchReviewDetailsByRecipeId(recipeId: string): Observable<RecipeDetailReviewResponse | string> {
-        return this.http.get<ApiResponse<RecipeDetailReviewResponse>>(`${this.routeConstants.completeFetchReviewDetailsByRecipeIdURL}/${recipeId}`)
-            .pipe(
-                map((response: ApiResponse<RecipeDetailReviewResponse>): RecipeDetailReviewResponse | string => {
-                    if (response.success) {
-                        return response.data;
-                    } else {
-                        return this.constants.GENERIC_ERROR_MESSAGE;
-                    }
-                }),
-                catchError((error): Observable<string> => {
-                    const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                    return of(errorMessage);
-                })
-            );
+        return of(this.buildReviewDetails(recipeId));
     }
 
     updateReview(payload: RecipeReviewRequest): Observable<RecipeReviewResponse | string> {
         if (this.authService.checkUserAuthenticated()) {
-            return this.http.put<ApiResponse<RecipeReviewResponse>>(this.routeConstants.completeUpdateReviewURL, payload, { context: withTokenExpirationCheck(true) })
-                .pipe(
-                    map((response: ApiResponse<RecipeReviewResponse>): RecipeReviewResponse | string => {
-                        if (response.success) {
-                            return response.data;
-                        } else {
-                            return this.constants.GENERIC_ERROR_MESSAGE;
-                        }
-                    }),
-                    catchError((error): Observable<string> => {
-                        const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                        return of(errorMessage);
-                    })
-                )
-        } else {
-            this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
-            return this.authService.isWorkflowComplete$.pipe(
-                filter(Boolean),
-                take(1),
-                switchMap(() => this.updateReview(payload))
-            );
+            if (!payload.recipe_id) {
+                return of(this.constants.GENERIC_ERROR_MESSAGE);
+            }
+            const reviews = this.reviewsByRecipe.get(payload.recipe_id) ?? [];
+            const existingReview = reviews.find((review) => review.user_id === MOCK_USER_ID);
+            const review: RecipeReviewResponse = {
+                recipe_review_id: existingReview?.recipe_review_id ?? `mock-review-${payload.recipe_id}-${MOCK_USER_ID}`,
+                ratings: payload.ratings,
+                comment: payload.comment,
+                user_id: MOCK_USER_ID,
+                recipe_id: payload.recipe_id,
+                username: 'Aditi',
+                created_at: new Date().toISOString(),
+                helpful_review_count: existingReview?.helpful_review_count ?? 0,
+                helpful_review_given_by_user: existingReview?.helpful_review_given_by_user ?? false
+            };
+            const updatedReviews = existingReview
+                ? reviews.map((item) => item.recipe_review_id === existingReview.recipe_review_id ? review : item)
+                : [...reviews, review];
+            this.reviewsByRecipe.set(payload.recipe_id, updatedReviews);
+            return of({ ...review });
         }
+        this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
+        return this.authService.isWorkflowComplete$.pipe(
+            filter(Boolean),
+            take(1),
+            switchMap(() => this.updateReview(payload))
+        );
     }
 
     createHelpfulReview(recipeReviewId: string): Observable<RecipeReviewHelpfulResponse | string> {
-        const payload: RecipeReviewHelpfulRequest = {
-            recipe_review_id: recipeReviewId
-        };
+        const payload: RecipeReviewHelpfulRequest = { recipe_review_id: recipeReviewId };
         if (this.authService.checkUserAuthenticated()) {
-            return this.http.post<ApiResponse<RecipeReviewHelpfulResponse>>(this.routeConstants.completeCreateHelpfulReview, payload, { context: withTokenExpirationCheck(true) })
-                .pipe(
-                    map((response: ApiResponse<RecipeReviewHelpfulResponse>): RecipeReviewHelpfulResponse | string => {
-                        if (response.success) {
-                            return response.data;
-                        } else {
-                            return this.constants.GENERIC_ERROR_MESSAGE;
-                        }
-                    }),
-                    catchError((error): Observable<string> => {
-                        const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                        return of(errorMessage);
-                    })
-                );
-        } else {
-            this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
-            return this.authService.isWorkflowComplete$
-                .pipe(
-                    filter(Boolean),
-                    take(1),
-                    switchMap(() => this.createHelpfulReview(recipeReviewId))
-                );
+            const review = this.findReview(payload.recipe_review_id);
+            if (!review) {
+                return of(this.constants.GENERIC_ERROR_MESSAGE);
+            }
+            review.helpful_review_count += 1;
+            review.helpful_review_given_by_user = true;
+            return of({
+                helpful_review_id: `mock-helpful-${recipeReviewId}-${MOCK_USER_ID}`,
+                user_id: MOCK_USER_ID,
+                recipe_review_id: recipeReviewId
+            });
         }
+        this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
+        return this.authService.isWorkflowComplete$.pipe(
+            filter(Boolean),
+            take(1),
+            switchMap(() => this.createHelpfulReview(recipeReviewId))
+        );
     }
 
     deleteHelpfulReview(recipeReviewId: string): Observable<RecipeReviewHelpfulResponse | string> {
         if (this.authService.checkUserAuthenticated()) {
-            return this.http.delete<ApiResponse<RecipeReviewHelpfulResponse>>(`${this.routeConstants.completeDeleteHelpfulReview}/${recipeReviewId}`, { context: withTokenExpirationCheck(true) })
-                .pipe(
-                    map((response: ApiResponse<RecipeReviewHelpfulResponse>): RecipeReviewHelpfulResponse | string => {
-                        if (response.success) {
-                            return response.data;
-                        }
-                        else {
-                            return this.constants.GENERIC_ERROR_MESSAGE;
-                        }
-                    }),
-                    catchError((error): Observable<string> => {
-                        const errorMessage = error.error?.detail ?? this.constants.GENERIC_ERROR_MESSAGE;
-                        return of(errorMessage);
-                    })
-                );
-        } else {
-            this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
-            return this.authService.isWorkflowComplete$
-                .pipe(
-                    filter(Boolean),
-                    take(1),
-                    switchMap(() => this.deleteHelpfulReview(recipeReviewId))
-                );
+            const review = this.findReview(recipeReviewId);
+            if (!review) {
+                return of(this.constants.GENERIC_ERROR_MESSAGE);
+            }
+            review.helpful_review_count = Math.max(0, review.helpful_review_count - 1);
+            review.helpful_review_given_by_user = false;
+            return of({
+                helpful_review_id: `mock-helpful-${recipeReviewId}-${MOCK_USER_ID}`,
+                user_id: MOCK_USER_ID,
+                recipe_review_id: recipeReviewId
+            });
         }
+        this.router.navigate(['/auth/login'], { queryParams: { returnUrl: this.router.url } });
+        return this.authService.isWorkflowComplete$.pipe(
+            filter(Boolean),
+            take(1),
+            switchMap(() => this.deleteHelpfulReview(recipeReviewId))
+        );
+    }
+
+    private findReview(recipeReviewId: string): RecipeReviewResponse | undefined {
+        for (const reviews of this.reviewsByRecipe.values()) {
+            const review = reviews.find((item) => item.recipe_review_id === recipeReviewId);
+            if (review) {
+                return review;
+            }
+        }
+        return undefined;
+    }
+
+    private buildReviewDetails(recipeId: string): RecipeDetailReviewResponse {
+        const reviews = this.reviewsByRecipe.get(recipeId) ?? [];
+        const ratedReviews = reviews.filter((review) => review.ratings !== null);
+        const ratingCount = (rating: number): number =>
+            ratedReviews.filter((review) => review.ratings === rating).length;
+        const totalRating = ratedReviews.reduce((total, review) => total + (review.ratings ?? 0), 0);
+
+        return {
+            total_review_count: reviews.length,
+            review_count_5: ratingCount(5),
+            review_count_4: ratingCount(4),
+            review_count_3: ratingCount(3),
+            review_count_2: ratingCount(2),
+            review_count_1: ratingCount(1),
+            avg_rating: ratedReviews.length ? totalRating / ratedReviews.length : 0,
+            review_details: reviews.map((review) => ({ ...review }))
+        };
     }
 }

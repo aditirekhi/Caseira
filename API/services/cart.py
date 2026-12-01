@@ -10,6 +10,7 @@ from database.models import (
     CartIngredientMapping,
     CartRecipeMapping,
 )
+from schemas.base import FilterFields
 from schemas.cart import CartCreateClass, CartDeleteClass, CartReadClass
 from schemas.cart_ingredient_mapping import (
     CartIngredientMappingCreateClass,
@@ -34,14 +35,10 @@ class CartService(BaseService[CartDetails]):
             self.cart_ingredient_mapping_service = cart_ingredient_mapping_service
 
     async def get_cart_by_user_id(self, user_id: UUID) -> CartReadClass | None:
-        print("---------------------------- Entering get_cart_by_user_id")
 
-        model = cast(Any, self.model)
-        statement = select(model).where(model.user_id == user_id)
+        filters = [FilterFields(field_name=self.model.user_id, value=user_id)]
 
-        result = await self.session.execute(statement)
-
-        row = result.scalars().one_or_none()
+        row = await self._exists(filters)
 
         if not row:
             return None
@@ -62,14 +59,7 @@ class CartService(BaseService[CartDetails]):
         )
 
     async def get_cart_by_cart_id(self, cart_id: UUID) -> CartReadClass | None:
-        print("---------------------------- Entering get_cart_by_cart_id")
-
-        model = cast(Any, self.model)
-        statement = select(model).where(model.cart_id == cart_id)
-
-        result = await self.session.execute(statement)
-
-        row = result.scalars().one_or_none()
+        row = await self._get(cart_id)
 
         if not row:
             return None
@@ -122,28 +112,15 @@ class CartService(BaseService[CartDetails]):
     async def create_cart_by_user_id(
         self, user_id: UUID, created_by: str | None = None
     ) -> CartReadClass | None:
-        print("---------------------------- Entering create_cart_by_user_id")
+        new_cart = self.model(user_id=user_id, total_amount=0, created_by=created_by)
 
-        model = cast(Any, self.model)
+        result = await self._create(new_cart)
 
-        statement = select(model).where(model.user_id == user_id)
-
-        result = await self.session.execute(statement)
-
-        cart = result.scalars().one_or_none()
-
-        if not cart:
-            new_cart = model(user_id=user_id, total_amount=0, created_by=created_by)
-
-            result = await self._create(new_cart)
-
-            return CartReadClass(
-                cart_id=result.cart_id if result.cart_id else UUID(int=0),
-                recipe_in_cart=[],
-                ingredients_in_cart=[],
-            )
-        else:
-            return None
+        return CartReadClass(
+            cart_id=result.cart_id if result.cart_id else UUID(int=0),
+            recipe_in_cart=[],
+            ingredients_in_cart=[],
+        )
 
     async def update_cart_details(
         self,
@@ -151,7 +128,6 @@ class CartService(BaseService[CartDetails]):
         payload: CartCreateClass,
         created_by: str | None = None,
     ):
-        print("---------------------------- Entering update_cart_details")
 
         cart_details = await self._get(cart_id)
 

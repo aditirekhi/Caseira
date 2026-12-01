@@ -1,5 +1,6 @@
 import os
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _base_config = SettingsConfigDict(
@@ -35,5 +36,13 @@ class SecuritySettings(BaseSettings):
     model_config = _base_config
 
 
+class OpenAISettings(BaseSettings):
+    OPENAI_API_KEY: SecretStr = SecretStr("")
+    OPENAI_MODEL: str = "gpt-4.1-mini"
+
+    model_config = _base_config
+
+
 db_settings = DataBaseSettings()
 jwt_settings = SecuritySettings()
+openai_settings = OpenAISettings()

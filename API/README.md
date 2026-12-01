@@ -22,12 +22,22 @@ This starts:
 ## Environment
 
 The backend reads `DATABASE_URL` from the root `.env` file when run through Docker Compose.
+Set `OPENAI_API_KEY` in the backend environment (or `.env`) to enable AI draft generation.
+Keep the key on the backend; never send it to the frontend. `OPENAI_MODEL` is optional
+and defaults to `gpt-4.1-mini`.
 
 Example value:
 
 ```env
 DATABASE_URL=postgresql://postgres:1234@db:5432/caseira
 ```
+
+## AI recipe and ingredient drafts
+
+Authenticated clients can request structured drafts with `POST /ai/generate/recipe`
+and `POST /ai/generate/ingredient`. Each accepts `{"prompt": "..."}` and returns
+generated details in the standard API response envelope. Generation does not save
+the result; review or edit it before submitting it to an existing create endpoint.
 
 ## Local Development (without Docker)
 

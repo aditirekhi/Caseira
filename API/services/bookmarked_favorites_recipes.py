@@ -1,10 +1,9 @@
-from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 
 from database.models import UserBookmarkedFavoritesRecipes
+from schemas.base import FilterFields
 from schemas.bookmarked_favorites_recipes import (
     BookmarkedFavoritesReadClass,
     BookmarkedFavoritesRecipeCreateClass,
@@ -20,15 +19,12 @@ class BookmarkedFavoritesRecipesService(BaseService[UserBookmarkedFavoritesRecip
         super().__init__(model=UserBookmarkedFavoritesRecipes, session=session)
 
     async def get_favorites_for_user(self, user_id: UUID) -> list[RecipesClassCardRead]:
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.get_favorites_for_user"
-        )
 
-        model = cast(Any, self.model)
-        query = select(model).where(model.user_id == user_id, model.favorites == True)
+        filters: list[FilterFields] = [
+            FilterFields(field_name=self.model.user_id, value=user_id)
+        ]
 
-        result = await self.session.execute(query)
-        favorites = result.scalars().all()
+        favorites = self._exists(filters)
 
         if favorites is None:
             return []
@@ -50,20 +46,30 @@ class BookmarkedFavoritesRecipesService(BaseService[UserBookmarkedFavoritesRecip
                 for favorite in favorites
             ]
 
+    async def is_recipe_favorited_by_user(
+        self, user_id: UUID, recipe_id: UUID
+    ) -> IsFavoritedResponse:
+
+        filters: list[FilterFields] = [
+            FilterFields(filter_name=self.model.user_id, value=user_id),
+            FilterFields(filter_name=self.model.recipe_id, value=recipe_id),
+            FilterFields(filter_name=self.model.favorites, value=True),
+        ]
+
+        favorite = self._exisits(filters)
+
+        return IsFavoritedResponse(is_favorited=favorite is not None)
+
     async def add_favorite_for_user(
         self, payload: BookmarkedFavoritesRecipeCreateClass, username: str
     ) -> BookmarkedFavoritesReadClass | None:
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.add_favorite_for_user"
-        )
 
-        model = cast(Any, self.model)
-        query = select(model).where(
-            (model.user_id == payload.user_id) & (model.recipe_id == payload.recipe_id)
-        )
+        filters: list[FilterFields] = [
+            FilterFields(field_name=self.model.user_id, value=payload.user_id),
+            FilterFields(field_name=self.model.recipe_id, value=payload.recipe_id),
+        ]
 
-        result = await self.session.execute(query)
-        existing_recipe = result.scalars().first()
+        existing_recipe = await self._exists(filters)
 
         if existing_recipe:
             existing_recipe.favorites = True
@@ -91,19 +97,14 @@ class BookmarkedFavoritesRecipesService(BaseService[UserBookmarkedFavoritesRecip
     async def remove_favorite_for_user(
         self, payload: BookmarkedFavoritesRecipeCreateClass
     ):
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.remove_favorite_for_user"
-        )
 
-        model = cast(Any, self.model)
-        query = select(model).where(
-            (model.user_id == payload.user_id)
-            & (model.recipe_id == payload.recipe_id)
-            & (model.favorites == True)
-        )
+        filters = list[FilterFields] = [
+            FilterFields(filter_name=self.model.user_id, value=payload.user_id),
+            FilterFields(filter_name=self.model.recipe_id, value=payload.recipe_id),
+            FilterFields(filter_name=self.model.favorites, value=True),
+        ]
 
-        result = await self.session.execute(query)
-        favorite_to_remove = result.scalars().first()
+        favorite_to_remove = await self._exists(filters)
 
         if not favorite_to_remove:
             return None
@@ -116,39 +117,15 @@ class BookmarkedFavoritesRecipesService(BaseService[UserBookmarkedFavoritesRecip
 
         return favorite_to_remove
 
-    async def is_recipe_favorited_by_user(
-        self, user_id: UUID, recipe_id: UUID
-    ) -> IsFavoritedResponse:
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.is_recipe_favorited_by_user"
-        )
-
-        model = cast(Any, self.model)
-        query = select(model).where(
-            (model.user_id == user_id)
-            & (model.recipe_id == recipe_id)
-            & (model.favorites == True)
-        )
-
-        result = await self.session.execute(query)
-        favorite = result.scalars().first()
-
-        return IsFavoritedResponse(is_favorited=favorite is not None)
-
     async def get_bookmarked_recipes_for__user(
         self, user_id: UUID
     ) -> list[RecipesClassCardRead]:
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.get_bookmarked_recipes_for_user"
-        )
 
-        model = cast(Any, self.model)
-        query = select(model).where(
-            (model.user_id == user_id) & (model.bookmarked == True)
-        )
+        filters: list[FilterFields] = [
+            FilterFields(field_name=self.model.user_id, value=user_id)
+        ]
 
-        result = await self.session.execute(query)
-        bookmarked_recipes = result.scalars().all()
+        bookmarked_recipes = await self._exists(filters)
 
         if bookmarked_recipes is None:
             return []
@@ -170,20 +147,31 @@ class BookmarkedFavoritesRecipesService(BaseService[UserBookmarkedFavoritesRecip
                 for recipe in bookmarked_recipes
             ]
 
+    async def is_recipe_bookmarked_by_user(
+        self, user_id: UUID, recipe_id: UUID
+    ) -> IsBookmarkedResponse:
+
+        filters: list[FilterFields] = [
+            FilterFields(field_name=self.model.user_id, value=user_id),
+            FilterFields(field_name=self.model.recipe_id, value=recipe_id),
+            FilterFields(field_name=self.model.bookmarked, value=True),
+        ]
+
+        bookmarked_recipe = await self._exists(filters)
+
+        return IsBookmarkedResponse(is_bookmarked=bookmarked_recipe is not None)
+
     async def add_bookmarked_recipe_for_user(
         self, payload: BookmarkedFavoritesRecipeCreateClass, username: str
     ) -> BookmarkedFavoritesReadClass | None:
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.add_bookmarked_recipe_for_user"
-        )
 
-        model = cast(Any, self.model)
-        recipe_exists_query = select(model).where(
-            (model.user_id == payload.user_id) & (model.recipe_id == payload.recipe_id)
-        )
+        filters: list[FilterFields] = [
+            FilterFields(filter_name=self.model.user_id, value=payload.user_id),
+            FilterFields(filter_name=self.model.recipe_id, value=payload.recipe_id),
+        ]
 
-        result = await self.session.execute(recipe_exists_query)
-        existing_recipe = result.scalars().first()
+        existing_recipe = self._exisits(filters)
+
         if existing_recipe:
             existing_recipe.bookmarked = True
             result = await self._update(existing_recipe)
@@ -210,19 +198,14 @@ class BookmarkedFavoritesRecipesService(BaseService[UserBookmarkedFavoritesRecip
     async def remove_bookmarked_recipe_for_user(
         self, payload: BookmarkedFavoritesRecipeCreateClass
     ):
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.remove_bookmarked_recipe_for_user"
-        )
 
-        model = cast(Any, self.model)
-        query = select(model).where(
-            (model.user_id == payload.user_id)
-            & (model.recipe_id == payload.recipe_id)
-            & (model.bookmarked == True)
-        )
+        filters: list[FilterFields] = [
+            FilterFields(filter_name=self.model.user_id, value=payload.user_id),
+            FilterFields(filter_name=self.model.recipe_id, value=payload.recipe_id),
+            FilterFields(filter_name=self.model.bookmarked, value=True),
+        ]
 
-        result = await self.session.execute(query)
-        bookmarked_recipe_to_remove = result.scalars().first()
+        bookmarked_recipe_to_remove = await self._exists(filters)
 
         if not bookmarked_recipe_to_remove:
             return None
@@ -234,22 +217,3 @@ class BookmarkedFavoritesRecipesService(BaseService[UserBookmarkedFavoritesRecip
             await self._update(bookmarked_recipe_to_remove)
 
         return bookmarked_recipe_to_remove
-
-    async def is_recipe_bookmarked_by_user(
-        self, user_id: UUID, recipe_id: UUID
-    ) -> IsBookmarkedResponse:
-        print(
-            "-------------------------------- Entering BookmarkedFavoritesRecipesService.is_recipe_bookmarked_by_user"
-        )
-
-        model = cast(Any, self.model)
-        query = select(model).where(
-            (model.user_id == user_id)
-            & (model.recipe_id == recipe_id)
-            & (model.bookmarked == True)
-        )
-
-        result = await self.session.execute(query)
-        bookmarked_recipe = result.scalars().first()
-
-        return IsBookmarkedResponse(is_bookmarked=bookmarked_recipe is not None)

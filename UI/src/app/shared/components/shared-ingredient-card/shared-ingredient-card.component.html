@@ -1,0 +1,49 @@
+@if (ingredientDetails()) {
+  <div
+    class="h-full flex flex-col shadow-xl/20 rounded-xl text-[var(--secondary-color)]"
+  >
+    <img
+      [src]="'assets/' + ingredientDetails()?.image_src"
+      class="w-full aspect-square object-cover rounded-xl"
+    />
+    <div class="flex flex-col justify-between flex-1 p-2 gap-1">
+      <span class="flex flex-col gap-1">
+        <label class="feature-title">{{
+          ingredientDetails()?.ingredient_name
+        }}</label>
+        <span class="secondary-text">
+          <label>&#8377;{{ ingredientDetails()?.price }}</label
+          >/<label>{{ ingredientDetails()?.quantity }}</label>
+        </span>
+        <span class="small-helper-text">
+          <i class="fa-solid fa-star filled"></i>
+          <label
+            >{{ ingredientDetails()?.review }}({{
+              ingredientDetails()?.no_of_reviews
+            }})</label
+          >
+        </span>
+      </span>
+      @if (checkIngredientExistsInCart()) {
+        <shared-button
+          class="w-full"
+          [addedToCartButton]="true"
+          buttonClass="small text-[var(--primary-color)] bg-[var(--secondary-color)]"
+          buttonWidth="100%"
+          [itemId]="ingredientDetails()?.ingredient_id"
+        ></shared-button>
+      } @else {
+        <shared-button
+          class="w-full"
+          buttonClass="small text-[var(--primary-color)] bg-[var(--secondary-color)]"
+          buttonWidth="100%"
+          [addIcon]="true"
+          iconClass="fa-solid fa-plus"
+          [leftIcon]="true"
+          (click)="addIngredientToCart()"
+          >Add</shared-button
+        >
+      }
+    </div>
+  </div>
+}

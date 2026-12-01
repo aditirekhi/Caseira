@@ -18,6 +18,10 @@ button {
   width: var(--buttonWidth, fit-content);
 }
 
+:host(.active) button {
+  color: var(--prompt-color);
+}
+
 button:hover {
   cursor: pointer !important;
 }

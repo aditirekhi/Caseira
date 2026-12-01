@@ -77,4 +77,8 @@ export class Constants {
     public readonly skeletonComponentConstants = {
         SKELETON_TYPE: this.skeletonTypes
     };
+
+    public readonly ingredientsConstants = {
+        INGREDIENTS_PER_PAGE: 8,
+    }
 }

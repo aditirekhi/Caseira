@@ -46,6 +46,7 @@
         <shared-button
           buttonClass="no-bg-primary-color medium"
           routerLink="{{ menu.route }}"
+          routerLinkActive="active"
           >{{ menu.label }}</shared-button
         >
       }
@@ -141,16 +142,6 @@
         routerLinkActive="active"
         (click)="closeNavMenu()"
         >Regions</shared-button
-      >
-      <shared-button
-        buttonClass="no-bg-primary-color medium"
-        [addLeftRightIcons]="true"
-        rightIconClass="fa-solid fa-angle-right"
-        iconClass="fa-solid fa-tag"
-        class="navbar-menu-item"
-        routerLinkActive="active"
-        (click)="closeNavMenu()"
-        >Offers</shared-button
       >
     </div>
 

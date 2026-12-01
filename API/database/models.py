@@ -27,6 +27,24 @@ class DifficultyLevelDetails(Enum):
     hard = "Hard"
 
 
+class MonthNameList(Enum):
+    jan = "January"
+    feb = "Feburary"
+    mar = "March"
+    apr = "April"
+    may = "May"
+    jun = "June"
+    jul = "July"
+    aug = "August"
+    sep = "September"
+    oct = "October"
+    nov = "November"
+    dec = "December"
+
+
+UNCATEGORIZED_INGREDIENT_CATEGORY_ID = UUID("00000000-0000-0000-0000-000000000001")
+
+
 class BacklistedJWTTokens(SQLModel, table=True):
     __tablename__: str = "blacklisted_jwt_tokens"
 
@@ -84,6 +102,12 @@ class AddressDetails(SQLModel, table=True):
     google_maps_link: str | None = Field(
         default=None, sa_column=Column(postgresql.TEXT, nullable=True)
     )
+    user_id: UUID = Field(
+        sa_column=Column(
+            postgresql.UUID(as_uuid=True),
+            ForeignKey("user_details.user_id", ondelete="CASCADE"),
+        )
+    )
     created_at: datetime | None = Field(
         default=None,
         sa_column=Column(
@@ -96,8 +120,8 @@ class AddressDetails(SQLModel, table=True):
         default=None, sa_column=Column(postgresql.VARCHAR(255), nullable=True)
     )
 
-    users: "UserDetails" = Relationship(
-        back_populates="address", sa_relationship_kwargs={"lazy": "selectin"}
+    user_address: "UserDetails" = Relationship(
+        back_populates="user_address", sa_relationship_kwargs={"lazy": "selectin"}
     )
 
 
@@ -167,6 +191,41 @@ class RegionsDetails(SQLModel, table=True):
     )
 
 
+class IngredientCategories(SQLModel, table=True):
+    __tablename__: str = "ingredient_categories"
+
+    ingredient_category_id: UUID | None = Field(
+        default=None,
+        sa_column=Column(
+            postgresql.UUID(as_uuid=True),
+            server_default=text("gen_random_uuid()"),
+            primary_key=True,
+        ),
+    )
+    ingredient_category_name: str = Field(
+        sa_column=Column(postgresql.VARCHAR(255), nullable=False, unique=True)
+    )
+    description: str | None = Field(
+        default=None, sa_column=Column(postgresql.TEXT, nullable=True)
+    )
+    created_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(
+            postgresql.TIMESTAMP(timezone=True),
+            nullable=False,
+            server_default=text("NOW()"),
+        ),
+    )
+    created_by: str | None = Field(
+        default=None, sa_column=Column(postgresql.VARCHAR(255), nullable=False)
+    )
+
+    ingredients_in_category: list["IngredientDetails"] = Relationship(
+        back_populates="ingredient_category",
+        sa_relationship_kwargs={"lazy": "selectin"},
+    )
+
+
 class IngredientDetails(SQLModel, table=True):
     __tablename__: str = "ingredient_details"
 
@@ -194,6 +253,28 @@ class IngredientDetails(SQLModel, table=True):
         )
     )
     price_per_unit: float = Field(sa_column=Column(postgresql.FLOAT, nullable=False))
+    seasonal_month: list[str] = Field(
+        sa_column=Column(
+            postgresql.ARRAY(postgresql.VARCHAR(25)),
+            CheckConstraint(
+                f"seasonal_month IN ({', '.join(repr(m.value) for m in MonthNameList)})"
+            ),
+            server_default=text("'{\"January\"}'::varchar[]"),
+            nullable=False,
+        )
+    )
+    ingredient_category_id: UUID = Field(
+        default=UNCATEGORIZED_INGREDIENT_CATEGORY_ID,
+        sa_column=Column(
+            postgresql.UUID(as_uuid=True),
+            ForeignKey(
+                "ingredient_categories.ingredient_category_id", ondelete="CASCADE"
+            ),
+            default=UNCATEGORIZED_INGREDIENT_CATEGORY_ID,
+            server_default=text("'00000000-0000-0000-0000-000000000001'::uuid"),
+            nullable=False,
+        ),
+    )
     image_url: str = Field(sa_column=Column(postgresql.VARCHAR(255), nullable=False))
     created_at: datetime | None = Field(
         default=None,
@@ -207,6 +288,10 @@ class IngredientDetails(SQLModel, table=True):
         default=None, sa_column=Column(postgresql.VARCHAR(255), nullable=False)
     )
 
+    ingredient_category: "IngredientCategories" = Relationship(
+        back_populates="ingredients_in_category",
+        sa_relationship_kwargs={"lazy": "selectin"},
+    )
     ingredient_in_cart: list["CartIngredientMapping"] = Relationship(
         back_populates="ingredient", sa_relationship_kwargs={"lazy": "selectin"}
     )
@@ -275,14 +360,6 @@ class UserDetails(SQLModel, table=True):
         sa_column=Column(postgresql.VARCHAR(255), nullable=False, unique=True)
     )
     password_hash: str = Field(sa_column=Column(postgresql.TEXT, nullable=False))
-    address_id: UUID | None = Field(
-        default=None,
-        sa_column=Column(
-            postgresql.UUID(as_uuid=True),
-            ForeignKey("address_details.address_id", ondelete="CASCADE"),
-            nullable=True,
-        ),
-    )
     user_type_id: UUID | None = Field(
         default="ab97c7b4-4823-4510-bdca-c3743b22fa77",
         sa_column=Column(
@@ -304,14 +381,13 @@ class UserDetails(SQLModel, table=True):
         default=None, sa_column=Column(postgresql.VARCHAR(255), nullable=False)
     )
 
-    address: AddressDetails = Relationship(
-        back_populates="users", sa_relationship_kwargs={"lazy": "selectin"}
-    )
-
     user_type: UserTypeDetails = Relationship(
         back_populates="users", sa_relationship_kwargs={"lazy": "selectin"}
     )
 
+    address_details: AddressDetails = Relationship(
+        back_populates="user_address", sa_relationship_kwargs={"lazy": "selectin"}
+    )
     most_viewed_recipes: list["UserMostViewedRecipes"] = Relationship(
         back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
     )

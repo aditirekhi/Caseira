@@ -295,11 +295,12 @@
 .grid-view {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 2rem;
+  gap: 1rem;
   grid-auto-rows: max-content;
   align-items: start;
   height: auto;
   min-height: 100%;
+  padding: 1rem;
 }
 
 .grid-view > shared-recipe-card {

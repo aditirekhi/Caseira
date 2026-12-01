@@ -1,0 +1,235 @@
+<main class="mb-5">
+  <section
+    class="bg-[url('/assets/IngredientsPage/background.png')] bg-cover bg-center flex flex-col p-10 gap-5"
+  >
+    <label class="section-heading text-[var(--secondary-color)]"
+      >Ingredients</label
+    >
+    <label class="body-paragraph text-[var(--secondary-color)]"
+      >Farm-fresh ingredients for every recipe.</label
+    >
+    <input
+      type="text"
+      placeholder="Search for ingredients..."
+      class="border border-[var(--secondary-color)] p-1 rounded-lg w-100"
+    />
+    <span class="flex captions-labels gap-2">
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Fresh & High Quality"
+      ></shared-tags>
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Measured for Recipes"
+      ></shared-tags>
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Fast Delivery"
+      ></shared-tags>
+      <shared-tags
+        tagClass="text-[var(--secondary-color)] border border-[var(--secondary-color)]"
+        tagName="Secrure & Packaging"
+      ></shared-tags>
+    </span>
+  </section>
+
+  <section class="flex flex-col py-5 px-25">
+    <div class="flex gap-2 justify-around">
+      <shared-button
+        buttonClass="border border-[var(--muted-secondary-color)] text-[var(--secondary-color)] small captions-labels shadow-xl/10"
+        [addIcon]="true"
+        iconClass="fa-solid fa-leaf"
+        [leftIcon]="true"
+        >All</shared-button
+      >
+      @for (category of ingredientCategory; track category) {
+        <shared-button
+          [buttonClass]="
+            categoryFilterApplied(category.ingredient_category_id)
+              ? 'border border-[var(--muted-color)] text-[var(--primary-color)] bg-[var(--secondary-color)] small captions-labels shadow-xl/20'
+              : 'border border-[var(--muted-secondary-color)] text-[var(--secondary-color)] small captions-labels shadow-xl/10'
+          "
+          [addIcon]="true"
+          [iconClass]="category.icon"
+          [leftIcon]="true"
+          (click)="
+            applyIngredientCategoryFilter(category.ingredient_category_id)
+          "
+          >{{ category.ingredient_category_name }}</shared-button
+        >
+      }
+    </div>
+  </section>
+
+  <section
+    class="grid grid-cols-[1fr_4fr] px-25 text-[var(--secondary-color)] gap-5"
+  >
+    <div
+      class="flex flex-col justify-start gap-10 border border-[var(--muted-secondary-color)] rounded-lg shadow-xl/20 p-5"
+    >
+      <span class="w-full flex justify-between items-center">
+        <label class="text-[var(--secondary-color)] feature-title"
+          >Filters</label
+        >
+        <i class="fa-solid fa-sliders"></i>
+      </span>
+
+      <span class="flex flex-col gap-2">
+        <span class="flex items-center gap-2">
+          <label class="secondary-text"><b>Availability</b></label>
+          <div class="w-full bg-[var(--secondary-color)] h-[1px]"></div>
+        </span>
+        <span class="flex items-center gap-2">
+          <input
+            type="checkbox"
+            [(ngModel)]="ingredientFilter.in_stock_availability"
+            (click)="fetchAllIngredients()"
+          />
+          <label class="captions-labels">In Stock</label>
+        </span>
+        <span class="flex items-center gap-2">
+          <input
+            type="checkbox"
+            [(ngModel)]="ingredientFilter.out_of_stock_availability"
+            (click)="fetchAllIngredients()"
+          />
+          <label class="captions-labels">Out of Stock</label>
+        </span>
+      </span>
+
+      <span class="flex flex-col gap-2">
+        <span class="flex items-center gap-2">
+          <label class="secondary-text"><b>Price</b></label>
+          <div class="w-full bg-[var(--secondary-color)] h-[1px]"></div>
+        </span>
+        <div class="w-full max-w-sm mx-auto rounded-lg">
+          <input
+            id="price-range"
+            type="range"
+            min="0"
+            max="1000"
+            step="10"
+            value="500"
+            class="w-full h-1 bg-[var(--muted-secondary-color)] accent-[var(--prompt-color)] cursor-pointer"
+            [(ngModel)]="ingredientFilter.price_range.max"
+            (click)="fetchAllIngredients()"
+            oninput="
+              filterIngredient();
+              document.getElementById('price-value').textContent =
+                '$' + this.value;
+            "
+          />
+          <div
+            class="flex justify-between text-xs text-[var(--muted-secondary-color)] mt-1"
+          >
+            <span>&#8377;0</span>
+            <span>&#8377;1,000</span>
+          </div>
+        </div>
+      </span>
+
+      <span class="flex flex-col gap-2">
+        <span class="flex items-center gap-2">
+          <label class="secondary-text block"><b>Sort By</b></label>
+          <div class="self-stretch bg-[var(--secondary-color)] h-[1px]"></div>
+        </span>
+        <ul class="flex flex-col gap-2">
+          <li class="flex gap-2 items-center">
+            <input
+              type="radio"
+              [(ngModel)]="ingredientFilter.order_by_field"
+              value="newestFirst"
+              class="accent-[var(--prompt-color)]"
+            /><label class="small-helper-text">Newest First</label>
+          </li>
+          <li class="flex gap-2 items-center">
+            <input
+              type="radio"
+              [(ngModel)]="ingredientFilter.order_by_field"
+              value="lowToHigh"
+              class="accent-[var(--prompt-color)]"
+            /><label class="small-helper-text">Price: Low to High</label>
+          </li>
+          <li class="flex gap-2 items-center">
+            <input
+              type="radio"
+              [(ngModel)]="ingredientFilter.order_by_field"
+              value="highToLow"
+              class="accent-[var(--prompt-color)]"
+            /><label class="small-helper-text">Price: High to Low</label>
+          </li>
+          <li class="flex gap-2 items-center">
+            <input
+              type="radio"
+              [(ngModel)]="ingredientFilter.order_by_field"
+              value="popularity"
+              class="accent-[var(--prompt-color)]"
+            /><label class="small-helper-text">Popularity</label>
+          </li>
+        </ul>
+      </span>
+
+      <shared-button
+        class="w-full"
+        buttonClass="medium border border-[var(--secondary-color)] text-[var(--secondary-color)] button-text"
+        [addIcon]="true"
+        [leftIcon]="true"
+        iconClass="fa-solid fa-filter-circle-xmark"
+        [hidden]="!checkFilterApplied()"
+        >Clear Filters</shared-button
+      >
+    </div>
+
+    <div
+      class="flex flex-col border border-[var(--muted-secondary-color)] rounded-xl shadow-xl/20 p-5 gap-5"
+    >
+      <div class="flex flex-col">
+        <span class="flex justify-between items-center mb-4">
+          <span class="flex">
+            <label class="subsection-heading">Seasonal Picks</label>
+            <img src="assets/header_icon.png" class="w-10 h-auto"
+          /></span>
+          <shared-button
+            [addIcon]="true"
+            iconClass="fa-solid fa-arrow-right"
+            routerLink="/seasonal-ingredients"
+            >View All</shared-button
+          >
+        </span>
+
+        <span class="grid grid-cols-4 auto-rows-fr gap-2">
+          @for (
+            ingredient of seasonalIngredients;
+            track ingredient.ingredient_id
+          ) {
+            <shared-ingredient-card
+              [ingredientDetails]="ingredient"
+            ></shared-ingredient-card>
+          }
+        </span>
+      </div>
+      <div class="flex flex-col">
+        <span class="flex">
+          <label class="subsection-heading py-2">All Ingredients</label>
+          <img src="assets/header_icon.png" class="w-10 h-auto" />
+        </span>
+        <span class="grid grid-cols-4 auto-rows-fr gap-2">
+          @for (
+            ingredient of allIngredientList;
+            track ingredient.ingredient_id
+          ) {
+            <shared-ingredient-card
+              [ingredientDetails]="ingredient"
+            ></shared-ingredient-card>
+          }
+        </span>
+        <shared-pagination
+          [totalPages]="totalPages"
+          [currentPage]="currentPage"
+          (selectedPage)="changeSelectedPage($event)"
+        ></shared-pagination>
+      </div>
+    </div>
+  </section>
+</main>
+<app-footer></app-footer>

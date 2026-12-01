@@ -34,7 +34,6 @@ export class NavbarComponent {
       label: 'Meal Kits', route: '/meal-kits'
     },
     { label: 'Regions', route: '/regions/all' },
-    { label: 'Offers', route: '/offers' }
   ]
 
   public showNavMenu: boolean = false;

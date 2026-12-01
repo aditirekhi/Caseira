@@ -378,6 +378,8 @@ class RecipesService(BaseService[RecipeDetails]):
                                     ingredient_name=ingredient.ingredient_name,
                                     ingredient_min_quantity=ingredient.ingredient_min_quantity,
                                     ingredient_quantity_metric=ingredient.ingredient_quantity_metric,
+                                    ingredient_category=ingredient.ingredient_category,
+                                    seasonal_month=ingredient.seasonal_month,
                                     price_per_unit=ingredient.price_per_unit,
                                     image_url=ingredient.image_url,
                                     created_by=username,

@@ -108,6 +108,10 @@
   border-bottom: none;
 }
 
+.active {
+  color: var(--prompt-color);
+}
+
 @keyframes searchResultsIn {
   from {
     opacity: 0;

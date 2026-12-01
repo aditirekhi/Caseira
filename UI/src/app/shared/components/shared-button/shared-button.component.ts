@@ -43,11 +43,11 @@ export class SharedButtonComponent {
 
   addingReducingItemFromCart: boolean = false;
 
+
   ngOnChanges(changes: SimpleChanges) {
     console.log('Initializing SharedButtonComponent with itemId:', this.itemId());
     if (this.addedToCartButton() && this.itemId()) {
       console.log('Cart details from cookie:', this.cookieService.fetchCartDetailsFromCookie());
-      // this.quantity = String(this.cartService.fetchRecipeDetailsInCart(this.itemId() || '')?.quantity || '0');
       this.quantity = String(this.cookieService.fetchCartDetailsFromCookie()?.recipe_in_cart
         .find(recipe => recipe.recipe_id === this.itemId())?.quantity ||
         this.cookieService.fetchCartDetailsFromCookie()?.ingredients_in_cart

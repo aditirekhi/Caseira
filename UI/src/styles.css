@@ -21,7 +21,7 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--primary-color);
-  background-image: url("/assets/Backgrounds/background.png");
+  background-image: url("./assets/Backgrounds/background.png");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -184,6 +184,20 @@ body {
 }
 
 .fa-star {
+  font-size: 12px;
+  line-height: 17px;
+  margin: 0.25rem !important;
+
+  &.filled {
+    color: var(--prompt-color);
+  }
+
+  &.unfilled {
+    color: var(--muted-secondary-color);
+  }
+}
+
+.fa-star-half-stroke {
   font-size: 12px;
   line-height: 17px;
   margin: 0.25rem !important;

@@ -1,10 +1,11 @@
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database.models import HelpfulReviews, RecipeReviews, UserDetails
+from database.models import RecipeReviews, UserDetails
+from schemas.base import FilterFields
 from schemas.recipe_reviews import (
     RecipeReviewRead,
     ReviewCreate,
@@ -19,53 +20,12 @@ class RecipeReviewsService(BaseService[RecipeReviews]):
     def __init__(self, session: AsyncSession):
         super().__init__(RecipeReviews, session)
 
-    async def get_review_by_recipe_and_user_id(
-        self, recipe_id: UUID, user_id: UUID
-    ) -> list[ReviewRead] | None:
-        print(
-            "-------------------------------- Entering RecipeReviewsService.get_review_by_recipe_and_user_id"
-        )
-
-        model = cast(Any, self.model)
-        statement = select(model)
-
-        if recipe_id is not None:
-            statement = statement.where(model.recipe_id == recipe_id)
-        if user_id is not None:
-            statement = statement.where(model.user_id == user_id)
-
-        result = await self.session.execute(statement)
-
-        if result is None:
-            return []
-
-        return [ReviewRead(**review.__dict__) for review in result.scalars().all()]
-
-    async def get_all_reviews(self) -> list[ReviewRead] | None:
-        print(
-            "-------------------------------- Entering RecipeReviewsService.get_all_reviews"
-        )
-
-        model = cast(Any, self.model)
-        statement = select(model)
-
-        result = await self.session.execute(statement)
-
-        if result is None:
-            return []
-
-        return [ReviewRead(**review.__dict__) for review in result.scalars().all()]
-
     async def get_review_by_recipe_id(self, recipe_id: UUID) -> RecipeReviewRead | None:
-        print(
-            "-------------------------------- Entering RecipeReviewsService.get_review_by_recipe_id"
-        )
 
         helpful_reviews_service = HelpfulReviewsService(self.session)
 
         model = cast(Any, self.model)
         user_model = cast(Any, UserDetails)
-        helpful_model = cast(Any, HelpfulReviews)
 
         statement = (
             select(
@@ -77,16 +37,9 @@ class RecipeReviewsService(BaseService[RecipeReviews]):
                 model.created_at,
                 user_model.first_name,
                 user_model.last_name,
-                func.count(helpful_model.helpful_review_id).label(
-                    "helpful_review_count"
-                ),
             )
             .where(model.recipe_id == recipe_id)
             .join(user_model, model.user_id == user_model.user_id)
-            .outerjoin(
-                helpful_model,
-                (helpful_model.recipe_review_id == model.recipe_review_id),
-            )
             .group_by(
                 model.recipe_review_id,
                 model.user_id,
@@ -144,14 +97,17 @@ class RecipeReviewsService(BaseService[RecipeReviews]):
                     comment=row["comment"],
                     recipe_id=row["recipe_id"],
                     created_at=str(row["created_at"].strftime("%Y-%m-%d %H:%M:%S")),
-                    helpful_review_count=row["helpful_review_count"],
-                    helpful_review_given_by_user=bool(
-                        await helpful_reviews_service.get_helpful_review_by_review_and_user_id(
-                            recipe_review_id=row["recipe_review_id"] or UUID(int=0),
-                            user_id=row["user_id"] or UUID(int=0),
+                    helpful_review_count=len(
+                        await helpful_reviews_service.get_helpful_reviews_by_review_id(
+                            row.recipe_id
                         )
                     ),
-                )
+                    helpful_review_given_by_user=bool(
+                        await helpful_reviews_service.get_helpful_review_by_review_and_user_id(
+                            row.recipe_id, row.user_id
+                        )
+                    ),
+                ),
             )
 
         avg_rating = (
@@ -170,9 +126,6 @@ class RecipeReviewsService(BaseService[RecipeReviews]):
         )
 
     async def create_review(self, review: ReviewCreate, user_id: UUID, username: str):
-        print(
-            "-------------------------------- Entering RecipeReviewsService.create_review"
-        )
         return await self._create(
             RecipeReviews(
                 recipe_id=review.recipe_id,
@@ -184,17 +137,12 @@ class RecipeReviewsService(BaseService[RecipeReviews]):
         )
 
     async def update_review(self, review: ReviewUpdate, user_id: UUID, username: str):
-        print(
-            "-------------------------------- Entering RecipeReviewsService.update_review"
-        )
+        filters = [
+            FilterFields(field_name=self.model.recipe_id, value=review.recipe_id),
+            FilterFields(field_name=self.model.user_id, value=user_id),
+        ]
 
-        model = cast(Any, self.model)
-        query = select(model).where(
-            model.recipe_id == review.recipe_id, model.user_id == user_id
-        )
-
-        result = await self.session.execute(query)
-        review_data = result.scalar_one_or_none()
+        review_data = self._exists(filters)
 
         if review_data is None:
             return await self.create_review(
@@ -217,9 +165,6 @@ class RecipeReviewsService(BaseService[RecipeReviews]):
         return await self._update(RecipeReviews(**review_data.dict()))
 
     async def delete_review(self, recipe_review_id: UUID):
-        print(
-            "-------------------------------- Entering RecipeReviewsService.delete_review"
-        )
         review_data = await self.get_review_by_recipe_id(recipe_review_id)
 
         if review_data is None:

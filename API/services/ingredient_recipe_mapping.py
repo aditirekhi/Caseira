@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from database.models import RecipeIngredientMapping
+from schemas.base import FilterFields
 from schemas.ingredient_recipe_mapping import (
     IngredientRecipeMappingCreateClass,
     IngredientRecipeMappingReadClass,
@@ -20,20 +21,15 @@ class IngredientRecipeMappingService(BaseService[RecipeIngredientMapping]):
     async def fetch_ingredient_for_recipe(
         self, recipe_id: UUID, recipe_item_id: UUID
     ) -> list[IngredientRecipeMappingReadClass]:
-        print(
-            "-------------------------------- Entering IngredientRecipeMappingService.fetch_ingredient_recipe_mapping"
-        )
-
-        model = cast(Any, self.model)
-        statement = select(model).where(
-            model.recipe_id == recipe_id, model.recipe_item_id == recipe_item_id
-        )
-
-        ingredient_recipe_mapping = await self.session.execute(statement)
 
         ingredients_service = IngredientsService(self.session)
 
-        rows = ingredient_recipe_mapping.scalars().all()
+        filters = [
+            FilterFields(field_name=self.model.recipe_id, value=recipe_id),
+            FilterFields(field_name=self.model.recipe_item_id, value=recipe_item_id),
+        ]
+
+        rows = await self._exists(filters)
 
         result: list[IngredientRecipeMappingReadClass] = []
         for ingredient_mapping in rows:
@@ -61,12 +57,41 @@ class IngredientRecipeMappingService(BaseService[RecipeIngredientMapping]):
         else:
             return result
 
+    async def fetch_ingredient_recipe_mapping_by_id(
+        self,
+        recipe_id: UUID | None,
+        recipe_item_id: UUID | None,
+        ingredient_id: UUID | None,
+        recipe_ingredient_mapping_id: UUID | None,
+    ) -> IngredientRecipeMappingReadClass | None:
+
+        filters = []
+
+        if recipe_ingredient_mapping_id is not None:
+            filters = [
+                FilterFields(
+                    field_name=self.model.recipe_ingredient_mapping_id,
+                    value=recipe_ingredient_mapping_id,
+                )
+            ]
+        elif (
+            recipe_id is not None
+            and recipe_item_id is not None
+            and ingredient_id is not None
+        ):
+            filters = [
+                FilterFields(field_name=self.model.recipe_id, value=recipe_id),
+                FilterFields(
+                    field_name=self.model.recipe_item_id, value=recipe_item_id
+                ),
+                FilterFields(field_name=self.model.ingredient_id, value=ingredient_id),
+            ]
+
+        return await self._exists(filters)
+
     async def create_ingredient_recipe_mapping(
         self, payload: IngredientRecipeMappingCreateClass, username: str
     ):
-        print(
-            "-------------------------------- Entering IngredientRecipeMappingService.create_ingredient_recipe_mapping"
-        )
 
         ingredient_recipe_mapping = self.model(
             recipe_id=payload.recipe_id,
@@ -85,18 +110,8 @@ class IngredientRecipeMappingService(BaseService[RecipeIngredientMapping]):
         payload: IngredientRecipeMappingUpdateClass,
         username: str,
     ):
-        print(
-            "-------------------------------- Entering IngredientRecipeMappingService.update_ingredient_recipe_mapping"
-        )
 
-        model = cast(Any, self.model)
-        statement = select(model).where(
-            model.recipe_ingredient_mapping_id == recipe_ingredient_mapping_id
-        )
-
-        ingredient_recipe_mapping = await self.session.execute(statement)
-
-        ingredient_recipe_mapping = ingredient_recipe_mapping.scalars().one()
+        ingredient_recipe_mapping = await self._get(recipe_ingredient_mapping_id)
 
         if not ingredient_recipe_mapping:
             return None
@@ -119,37 +134,6 @@ class IngredientRecipeMappingService(BaseService[RecipeIngredientMapping]):
         ingredient_recipe_mapping.created_by = username
 
         return await self._update(ingredient_recipe_mapping)
-
-    async def fetch_ingredient_recipe_mapping_by_id(
-        self,
-        recipe_id: UUID | None,
-        recipe_item_id: UUID | None,
-        ingredient_id: UUID | None,
-        recipe_ingredient_mapping_id: UUID | None,
-    ) -> IngredientRecipeMappingReadClass | None:
-        print(
-            "-------------------------------- Entering IngredientRecipeMappingService.fetch_ingredient_recipe_mapping_by_id"
-        )
-
-        model = cast(Any, self.model)
-        if recipe_ingredient_mapping_id is not None:
-            statement = select(model).where(
-                model.recipe_ingredient_mapping_id == recipe_ingredient_mapping_id
-            )
-        elif (
-            recipe_id is not None
-            and recipe_item_id is not None
-            and ingredient_id is not None
-        ):
-            statement = select(model).where(
-                model.recipe_id == recipe_id,
-                model.recipe_item_id == recipe_item_id,
-                model.ingredient_id == ingredient_id,
-            )
-
-        ingredient_recipe_mapping = await self.session.execute(statement)
-
-        return ingredient_recipe_mapping.scalars().one_or_none()
 
     async def delete_ingredient_recipe_mapping(
         self, recipe_ingredient_mapping_id: UUID

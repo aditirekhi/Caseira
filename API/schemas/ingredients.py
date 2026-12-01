@@ -11,6 +11,8 @@ class IngredientsClassBase(BaseSchema):
     ingredient_quantity_metric: str
     price_per_unit: float
     image_url: str
+    seasonal_month: list[str]
+    ingredient_category: str
 
 
 class IngredientsClassRead(IngredientsClassBase):
@@ -27,6 +29,8 @@ class IngredientClassUpdate(BaseUpdateSchema):
     ingredient_quantity_metric: str | None = None
     price_per_unit: float | None = None
     image_url: str | None = None
+    seasonal_month: list[str] | None = None
+    ingredient_category: str | None = None
 
 
 class IngredientClassDelete(BaseModel):

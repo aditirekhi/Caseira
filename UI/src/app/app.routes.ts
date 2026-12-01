@@ -33,8 +33,13 @@ export const routes: Routes = [
     },
     {
         path: 'ingredients',
-        loadComponent: () => import('./features/all-ingredients/all-ingredients.component')
+        loadComponent: () => import('./features/ingredients/all-ingredients/all-ingredients.component')
             .then(m => m.AllIngredientsComponent)
+    },
+    {
+        path: 'seasonal-ingredients',
+        loadComponent: () => import('./features/ingredients/seasonal-ingredients/seasonal-ingredients.component')
+            .then(m => m.SeasonalIngredientsComponent)
     },
     {
         path: 'meal-kits',

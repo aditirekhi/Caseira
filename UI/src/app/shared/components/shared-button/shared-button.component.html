@@ -23,7 +23,10 @@
     }
   </button>
 } @else {
-  <span [class]="buttonClass() + ' add-to-cart'">
+  <span
+    [class]="buttonClass() + ' add-to-cart'"
+    [style.width]="buttonWidth() || null"
+  >
     <button
       class="minus-button"
       [disabled]="addingReducingItemFromCart"
